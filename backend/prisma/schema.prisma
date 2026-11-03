@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db { 
+  provider = "postgresql" 
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum Occupation {
+  STUDENT
+  PART_TIME
+  FULL_TIME
+  OTHER
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  lastName        String?     @map("last_name")
+  location        String?
+  occupation      Occupation?
+  occupationOther String?     @map("occupation_other")
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  isVerified               Boolean   @default(false) @map("is_verified")
+  verificationToken        String?   @unique @map("verification_token")
+  verificationTokenExpires DateTime? @map("verification_token_expires")
+  resetPasswordToken       String?   @unique @map("reset_password_token")
+  resetPasswordExpires     DateTime? @map("reset_password_expires")
+
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  savingsGoals SavingsGoal[]
+
+  @@map("users")
+}
+
+model Category {
+  id     String           @id @default(uuid())
+  name   String
+  type   TransactionType
+  userId String?          @map("user_id")
+  user   User?            @relation(fields: [userId], references: [id])
+
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@map("categories")
+}
+
+model Transaction {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  user        User             @relation(fields: [userId], references: [id])
+  categoryId  String           @map("category_id")
+  category    Category         @relation(fields: [categoryId], references: [id])
+  type        TransactionType
+  amount      Decimal          @db.Decimal(10, 2)
+  description String?
+  date        DateTime
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  @@map("transactions")
+}
+
+model Budget {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id])
+  categoryId  String   @map("category_id")
+  category    Category @relation(fields: [categoryId], references: [id])
+  amountLimit Decimal  @db.Decimal(10, 2) @map("amount_limit")
+  month       Int
+  year        Int
+
+  @@map("budgets")
+}
+
+model SavingsGoal {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  user          User     @relation(fields: [userId], references: [id])
+  targetAmount  Decimal  @db.Decimal(10, 2) @map("target_amount")
+  currentAmount Decimal  @db.Decimal(10, 2) @default(0) @map("current_amount")
+  month         Int
+  year          Int
+
+  @@map("savings_goals")
+}

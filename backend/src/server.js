@@ -1,0 +1,28 @@
+import "dotenv/config"; 
+import express from "express";
+import cors from 'cors'; 
+import authRoutes from './routes/auth.routes.js';
+import transactionRoutes from './routes/transaction.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
+import categoryRoutes from './routes/category.routes.js';
+
+
+
+const app = express(); 
+// 1. Middlewares globales: SIEMPRE antes de las rutas
+app.use(cors());
+app.use(express.json());
+
+// 2. Rutas
+app.get("/", (req, res) => { res.json({ mensaje: "Servidor funcionando 🚀" }); });
+app.use('/api/auth', authRoutes);
+app.use('/api/transactions', transactionRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/categories', categoryRoutes);
+
+// 3. Arranque del servidor
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Servidor corriendo en http://localhost:${PORT}`);
+});
