@@ -6,6 +6,8 @@ import transactionRoutes from './routes/transaction.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
 import categoryRoutes from './routes/category.routes.js';
 import budgetRoutes from './routes/budget.routes.js';
+import suggestionRoutes from './routes/suggestion.routes.js';
+import savingsRoutes from './routes/saving.routes.js';
 
 
 
@@ -21,6 +23,8 @@ app.use('/api/transactions', transactionRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/budgets', budgetRoutes);
+app.use('/api/suggestions', suggestionRoutes);
+app.use('/api/savings-goals', savingsRoutes);
 // 3. Arranque del servidor
 
 const PORT = process.env.PORT || 3000;

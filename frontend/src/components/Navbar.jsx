@@ -21,6 +21,7 @@ export default function Navbar() {
           <NavLink to="/" end className={linkClass}>Dashboard</NavLink>
           <NavLink to="/transactions" className={linkClass}>Movimientos</NavLink>
           <NavLink to="/budgets" className={linkClass}>Presupuestos</NavLink>
+          <NavLink to="/savings" className={linkClass}>Ahorro</NavLink>
         </div>
       </div>
       <div className="flex items-center gap-4">

@@ -2,17 +2,10 @@ import { useEffect, useState } from 'react';
 import Navbar from '../components/Navbar.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 import MonthPicker from '../components/MonthPicker.jsx';
+import BudgetProgressBar from '../components/BudgetProgressBar.jsx';
+import { formatMoney as money } from '../utils/budgetUi.js';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
-
-const currency = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
-const money = (value) => currency.format(Number(value));
-
-const STATUS_STYLES = {
-  ok: { bar: 'bg-emerald-500', text: 'text-emerald-700', label: 'Dentro del presupuesto' },
-  warning: { bar: 'bg-amber-500', text: 'text-amber-700', label: 'Cerca del límite' },
-  exceeded: { bar: 'bg-red-500', text: 'text-red-700', label: 'Presupuesto excedido' },
-};
 
 function getCurrentMonthValue() {
   const now = new Date();
@@ -183,7 +176,6 @@ export default function Budgets() {
             </p>
             <ul className="space-y-3">
               {budgets.map((b) => {
-                const style = STATUS_STYLES[b.status];
                 return (
                   <li key={b.id} className="bg-white rounded-lg shadow-sm p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -200,24 +192,7 @@ export default function Budgets() {
                         Eliminar
                       </button>
                     </div>
-                    <div
-                      className="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden"
-                      role="progressbar"
-                      aria-valuenow={Math.min(b.percentage, 100)}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={`Uso del presupuesto de ${b.categoryName}`}
-                    >
-                      <div
-                        className={`h-full ${style.bar}`}
-                        style={{ width: `${Math.min(b.percentage, 100)}%` }}
-                      />
-                    </div>
-                    <p className={`mt-2 text-sm ${style.text}`}>
-                      {b.percentage}% · {style.label}
-                      {b.status === 'exceeded' && ` (${money(Math.abs(b.remaining))} de más)`}
-                      {b.status !== 'exceeded' && ` (quedan ${money(b.remaining)})`}
-                    </p>
+                    <BudgetProgressBar budget={b} />
                   </li>
                 );
               })}

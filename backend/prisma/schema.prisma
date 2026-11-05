@@ -92,6 +92,6 @@ model SavingsGoal {
   currentAmount Decimal  @db.Decimal(10, 2) @default(0) @map("current_amount")
   month         Int
   year          Int
-
+  @@unique([userId, month, year])
   @@map("savings_goals")
 }
