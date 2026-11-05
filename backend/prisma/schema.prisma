@@ -80,7 +80,7 @@ model Budget {
   amountLimit Decimal  @db.Decimal(10, 2) @map("amount_limit")
   month       Int
   year        Int
-
+  @@unique([userId, categoryId, month, year])
   @@map("budgets")
 }
 

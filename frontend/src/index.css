@@ -1,1 +1,7 @@
 @import "tailwindcss";
+.month-input::-webkit-datetime-edit-month-field:focus,
+.month-input::-webkit-datetime-edit-year-field:focus {
+  background-color: transparent;
+  color: inherit;
+  outline: none;
+}

@@ -7,7 +7,7 @@ import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import VerifyEmail from './pages/VerifyEmail.jsx';
 import Transactions from './pages/Transactions.jsx';
-
+import Budgets from './pages/Budgets.jsx';
 
 
 export default function App() {
@@ -21,6 +21,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/transactions" element={<Transactions />} />
+        <Route path="/budgets" element={<Budgets />} />
       </Route>
     </Routes>
   );
