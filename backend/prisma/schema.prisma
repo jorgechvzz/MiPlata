@@ -89,7 +89,6 @@ model SavingsGoal {
   userId        String   @map("user_id")
   user          User     @relation(fields: [userId], references: [id])
   targetAmount  Decimal  @db.Decimal(10, 2) @map("target_amount")
-  currentAmount Decimal  @db.Decimal(10, 2) @default(0) @map("current_amount")
   month         Int
   year          Int
   @@unique([userId, month, year])

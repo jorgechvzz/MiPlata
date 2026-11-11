@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import Navbar from '../components/Navbar.jsx';
 import ExportButtons from '../components/ExportButtons.jsx';
+import SavingsGoalReport from '../components/SavingsGoalReport.jsx';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatMoney } from '../utils/format.js';
@@ -19,6 +20,11 @@ import { formatMoney } from '../utils/format.js';
 const PERIOD_OPTIONS = [2, 3, 6, 12]; // bimestre, trimestre, semestre, año móvil
 const MAX_RANGE_MONTHS = 60; // igual que el backend
 const YEARS_BACK = 5;
+
+const TABS = [
+  { id: 'balance', label: 'Balance', endpoint: 'monthly-history' },
+  { id: 'goal', label: 'Meta de ahorro', endpoint: 'savings-vs-goal' },
+];
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -38,6 +44,8 @@ function monthLabel(month, year) {
     timeZone: 'UTC',
   });
 }
+
+const withLabel = (m) => ({ ...m, label: monthLabel(m.month, m.year) });
 
 function monthsBetween(from, to) {
   const [fy, fm] = from.split('-').map(Number);
@@ -65,6 +73,7 @@ export default function Reports() {
   const { token } = useAuth();
   const current = getCurrent();
 
+  const [tab, setTab] = useState('balance'); // 'balance' | 'goal'
   const [mode, setMode] = useState('months'); // 'months' | 'year' | 'custom'
   const [months, setMonths] = useState(12);
   const [year, setYear] = useState(current.year);
@@ -74,10 +83,10 @@ export default function Reports() {
   });
   const [to, setTo] = useState(current.value);
 
-  // Guardamos el resultado junto con la consulta que lo produjo.
-  // Así "cargando" se deduce (consulta actual ≠ consulta del resultado)
+  // Guardamos el resultado junto con la petición que lo produjo (endpoint + filtro).
+  // Así "cargando" se deduce (petición actual ≠ petición del resultado)
   // y no hace falta setLoading dentro de los handlers.
-  const [result, setResult] = useState({ query: null, data: [], error: '' });
+  const [result, setResult] = useState({ key: null, data: null, error: '' });
 
   const customError = mode === 'custom' ? validateRange(from, to) : '';
 
@@ -92,38 +101,51 @@ export default function Reports() {
     query = `from=${from}&to=${to}`;
   }
 
+  const endpoint = TABS.find((t) => t.id === tab).endpoint;
+  const requestKey = query ? `${endpoint}?${query}` : null;
+
   useEffect(() => {
-    if (!query) return;
+    if (!requestKey) return;
     let cancelled = false;
 
-    apiFetch(`/reports/monthly-history?${query}`, { token })
+    apiFetch(`/reports/${requestKey}`, { token })
       .then((data) => {
         if (cancelled) return;
-        setResult({
-          query,
-          error: '',
-          data: data.map((m) => ({ ...m, label: monthLabel(m.month, m.year) })),
-        });
+        const normalized =
+          endpoint === 'monthly-history'
+            ? data.map(withLabel)
+            : { ...data, months: data.months.map(withLabel) };
+        setResult({ key: requestKey, data: normalized, error: '' });
       })
       .catch((err) => {
         if (cancelled) return;
-        setResult({ query, data: [], error: err.message || 'No se pudo cargar el historial' });
+        setResult({
+          key: requestKey,
+          data: null,
+          error: err.message || 'No se pudo cargar el reporte',
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [query, token]);
+  }, [requestKey, endpoint, token]);
 
-  const isCurrent = query !== null && result.query === query;
-  const loading = query !== null && !isCurrent;
-  const history = isCurrent ? result.data : [];
+  const isCurrent = requestKey !== null && result.key === requestKey;
+  const loading = requestKey !== null && !isCurrent;
   const error = isCurrent ? result.error : '';
+  const data = isCurrent && !error ? result.data : null;
+
+  // La clave de la petición incluye el endpoint, así que `data` siempre
+  // corresponde a la pestaña activa.
+  const history = tab === 'balance' && data ? data : [];
+  const goalData = tab === 'goal' && data ? data : null;
+  const periodRows = tab === 'balance' ? history : (goalData?.months ?? []);
   const isEmpty = history.every((m) => m.income === 0 && m.expenses === 0);
 
   const rangeText =
-    history.length > 0
-      ? `${history[0].label} – ${history[history.length - 1].label}`
+    periodRows.length > 0
+      ? `${periodRows[0].label} – ${periodRows[periodRows.length - 1].label}`
       : 'Cómo ha evolucionado tu dinero mes a mes.';
 
   const yearOptions = Array.from({ length: YEARS_BACK }, (_, i) => current.year - i);
@@ -133,8 +155,27 @@ export default function Reports() {
       <Navbar />
       <main className="mx-auto max-w-3xl space-y-6 p-6">
         <div>
-          <h1 className="text-xl font-semibold text-slate-800">Historial de balance</h1>
+          <h1 className="text-xl font-semibold text-slate-800">Reportes</h1>
           <p className="text-sm capitalize text-slate-500">{rangeText}</p>
+        </div>
+
+        <div role="tablist" className="flex gap-2 border-b border-slate-300">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${
+                tab === t.id
+                  ? 'border-slate-800 font-medium text-slate-800'
+                  : 'border-transparent text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
         <section className="space-y-4 rounded-lg bg-white p-4 shadow-sm">
@@ -228,16 +269,18 @@ export default function Reports() {
           </p>
         )}
 
-        {loading && <p className="text-slate-500">Cargando historial…</p>}
+        {loading && <p className="text-slate-500">Cargando reporte…</p>}
 
-        {isCurrent && !error && isEmpty && (
+        {goalData && <SavingsGoalReport data={goalData} />}
+
+        {tab === 'balance' && data && isEmpty && (
           <p className="rounded-lg bg-white p-6 text-center text-slate-500 shadow-sm">
             Aún no hay movimientos en este periodo. Registra ingresos o gastos para ver tu
             historial.
           </p>
         )}
 
-        {isCurrent && !error && !isEmpty && (
+        {tab === 'balance' && data && !isEmpty && (
           <>
             <ExportButtons history={history} />
 

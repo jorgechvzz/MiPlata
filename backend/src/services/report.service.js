@@ -85,3 +85,75 @@ export async function getTransactionsInRange(userId, startYear, startMonth, coun
     amount: Number(t.amount),
   }));
 }
+
+/**
+ * Meta de ahorro vs. ahorro real, mes a mes.
+ * Ahorro real = ingresos - gastos del mes (la misma definición de saving.service.js,
+ * por eso se reutiliza el historial mensual). Estados idénticos a /savings:
+ *   achieved    → ahorro >= meta
+ *   in_progress → ahorro > 0 pero menor a la meta
+ *   not_started → ahorro <= 0
+ *   no_goal     → ese mes no tiene meta (no cuenta para la consistencia)
+ *
+ * `closed` indica que el mes ya terminó. El mes en curso (y los futuros) NO entran
+ * en el resumen de consistencia: todavía pueden cambiar. "Mes actual" se decide
+ * con hora local, igual que alertas y sugerencias.
+ */
+export async function getSavingsVsGoal(userId, startYear, startMonth, count) {
+  const history = await getMonthlyHistory(userId, startYear, startMonth, count);
+  const endYear = history[history.length - 1].year;
+
+  const goals = await prisma.savingsGoal.findMany({
+    where: { userId, year: { gte: startYear, lte: endYear } },
+    select: { month: true, year: true, targetAmount: true },
+  });
+  const targetByMonth = new Map(
+    goals.map((g) => [`${g.year}-${g.month}`, Number(g.targetAmount)]),
+  );
+
+  const now = new Date();
+  const currentIndex = now.getFullYear() * 12 + now.getMonth();
+
+  const months = history.map((m) => {
+    const target = targetByMonth.get(`${m.year}-${m.month}`) ?? null;
+    const saved = m.balance; // ingresos - gastos
+
+    let status = 'no_goal';
+    if (target !== null) {
+      if (saved >= target) status = 'achieved';
+      else if (saved > 0) status = 'in_progress';
+      else status = 'not_started';
+    }
+
+    return {
+      month: m.month,
+      year: m.year,
+      target,
+      saved,
+      difference: target === null ? null : round2(saved - target),
+      status,
+      closed: m.year * 12 + (m.month - 1) < currentIndex,
+    };
+  });
+
+  // Consistencia: solo meses terminados que tenían meta
+  const evaluated = months.filter((m) => m.closed && m.target !== null);
+  const achieved = evaluated.filter((m) => m.status === 'achieved').length;
+  const avg = (key) =>
+    evaluated.length > 0
+      ? round2(evaluated.reduce((sum, m) => sum + m[key], 0) / evaluated.length)
+      : null;
+
+  return {
+    months,
+    summary: {
+      evaluatedMonths: evaluated.length,
+      achievedMonths: achieved,
+      consistency:
+        evaluated.length > 0 ? Math.round((achieved / evaluated.length) * 100) : null,
+      avgSaved: avg('saved'),
+      avgTarget: avg('target'),
+      monthsWithoutGoal: months.filter((m) => m.closed && m.target === null).length,
+    },
+  };
+}

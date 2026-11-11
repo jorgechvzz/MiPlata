@@ -1,4 +1,8 @@
-import { getMonthlyHistory, getTransactionsInRange } from '../services/report.service.js';
+import {
+  getMonthlyHistory,
+  getTransactionsInRange,
+  getSavingsVsGoal,
+} from '../services/report.service.js';
 
 const DEFAULT_MONTHS = 12;
 const MAX_MONTHS = 60; // 5 años
@@ -71,5 +75,15 @@ export async function rangeTransactions(req, res) {
     res.json(transactions);
   } catch (error) {
     sendError(res, error, 'Error al obtener los movimientos');
+  }
+}
+
+export async function savingsVsGoal(req, res) {
+  try {
+    const { year, month, count } = resolveRange(req.query);
+    const result = await getSavingsVsGoal(req.user.userId, year, month, count);
+    res.json(result);
+  } catch (error) {
+    sendError(res, error, 'Error al obtener la comparación de ahorro');
   }
 }
