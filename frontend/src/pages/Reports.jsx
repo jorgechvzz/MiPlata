@@ -1,0 +1,309 @@
+import { useEffect, useState } from 'react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  Legend,
+  CartesianGrid,
+} from 'recharts';
+import Navbar from '../components/Navbar.jsx';
+import ExportButtons from '../components/ExportButtons.jsx';
+import { apiFetch } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { formatMoney } from '../utils/format.js';
+
+const PERIOD_OPTIONS = [2, 3, 6, 12]; // bimestre, trimestre, semestre, año móvil
+const MAX_RANGE_MONTHS = 60; // igual que el backend
+const YEARS_BACK = 5;
+
+const pad = (n) => String(n).padStart(2, '0');
+
+function getCurrent() {
+  const now = new Date();
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    value: `${now.getFullYear()}-${pad(now.getMonth() + 1)}`, // "YYYY-MM"
+  };
+}
+
+function monthLabel(month, year) {
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('es-PE', {
+    month: 'short',
+    year: '2-digit',
+    timeZone: 'UTC',
+  });
+}
+
+function monthsBetween(from, to) {
+  const [fy, fm] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  return (ty - fy) * 12 + (tm - fm) + 1;
+}
+
+function validateRange(from, to) {
+  if (!from || !to) return 'Elige el mes inicial y el mes final.';
+  if (from > to) return 'El mes inicial no puede ser posterior al mes final.';
+  if (monthsBetween(from, to) > MAX_RANGE_MONTHS) {
+    return `El rango máximo es de ${MAX_RANGE_MONTHS} meses (5 años).`;
+  }
+  return '';
+}
+
+const buttonClass = (active) =>
+  `rounded-md border px-3 py-1.5 text-sm transition-colors ${
+    active
+      ? 'border-slate-800 bg-slate-800 text-white'
+      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+  }`;
+
+export default function Reports() {
+  const { token } = useAuth();
+  const current = getCurrent();
+
+  const [mode, setMode] = useState('months'); // 'months' | 'year' | 'custom'
+  const [months, setMonths] = useState(12);
+  const [year, setYear] = useState(current.year);
+  const [from, setFrom] = useState(() => {
+    const d = new Date(current.year, current.month - 6, 1); // hace 5 meses → 6 en total
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  });
+  const [to, setTo] = useState(current.value);
+
+  // Guardamos el resultado junto con la consulta que lo produjo.
+  // Así "cargando" se deduce (consulta actual ≠ consulta del resultado)
+  // y no hace falta setLoading dentro de los handlers.
+  const [result, setResult] = useState({ query: null, data: [], error: '' });
+
+  const customError = mode === 'custom' ? validateRange(from, to) : '';
+
+  let query = null;
+  if (mode === 'months') {
+    query = `months=${months}`;
+  } else if (mode === 'year') {
+    // En el año en curso solo llegamos hasta el mes actual
+    const lastMonth = year === current.year ? current.month : 12;
+    query = `from=${year}-01&to=${year}-${pad(lastMonth)}`;
+  } else if (!customError) {
+    query = `from=${from}&to=${to}`;
+  }
+
+  useEffect(() => {
+    if (!query) return;
+    let cancelled = false;
+
+    apiFetch(`/reports/monthly-history?${query}`, { token })
+      .then((data) => {
+        if (cancelled) return;
+        setResult({
+          query,
+          error: '',
+          data: data.map((m) => ({ ...m, label: monthLabel(m.month, m.year) })),
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setResult({ query, data: [], error: err.message || 'No se pudo cargar el historial' });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [query, token]);
+
+  const isCurrent = query !== null && result.query === query;
+  const loading = query !== null && !isCurrent;
+  const history = isCurrent ? result.data : [];
+  const error = isCurrent ? result.error : '';
+  const isEmpty = history.every((m) => m.income === 0 && m.expenses === 0);
+
+  const rangeText =
+    history.length > 0
+      ? `${history[0].label} – ${history[history.length - 1].label}`
+      : 'Cómo ha evolucionado tu dinero mes a mes.';
+
+  const yearOptions = Array.from({ length: YEARS_BACK }, (_, i) => current.year - i);
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <Navbar />
+      <main className="mx-auto max-w-3xl space-y-6 p-6">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-800">Historial de balance</h1>
+          <p className="text-sm capitalize text-slate-500">{rangeText}</p>
+        </div>
+
+        <section className="space-y-4 rounded-lg bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            {PERIOD_OPTIONS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => {
+                  setMode('months');
+                  setMonths(value);
+                }}
+                aria-pressed={mode === 'months' && months === value}
+                className={buttonClass(mode === 'months' && months === value)}
+              >
+                Últimos {value} meses
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-slate-600">
+              Año
+              <select
+                value={mode === 'year' ? String(year) : ''}
+                onChange={(e) => {
+                  setMode('year');
+                  setYear(Number(e.target.value));
+                }}
+                className={`rounded-md border px-3 py-1.5 text-sm ${
+                  mode === 'year'
+                    ? 'border-slate-800 bg-slate-800 text-white'
+                    : 'border-slate-300 bg-white text-slate-600'
+                }`}
+              >
+                <option value="" disabled>
+                  Elegir…
+                </option>
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setMode('custom')}
+              aria-pressed={mode === 'custom'}
+              className={buttonClass(mode === 'custom')}
+            >
+              Personalizado
+            </button>
+          </div>
+
+          {mode === 'custom' && (
+            <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
+              <label className="flex flex-col gap-1 text-sm text-slate-600">
+                Desde
+                <input
+                  type="month"
+                  value={from}
+                  max={current.value}
+                  onChange={(e) => setFrom(e.target.value)}
+                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-800"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-sm text-slate-600">
+                Hasta
+                <input
+                  type="month"
+                  value={to}
+                  max={current.value}
+                  onChange={(e) => setTo(e.target.value)}
+                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-800"
+                />
+              </label>
+              {customError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {customError}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+
+        {loading && <p className="text-slate-500">Cargando historial…</p>}
+
+        {isCurrent && !error && isEmpty && (
+          <p className="rounded-lg bg-white p-6 text-center text-slate-500 shadow-sm">
+            Aún no hay movimientos en este periodo. Registra ingresos o gastos para ver tu
+            historial.
+          </p>
+        )}
+
+        {isCurrent && !error && !isEmpty && (
+          <>
+            <ExportButtons history={history} />
+
+            <section className="rounded-lg bg-white p-4 shadow-sm">
+              <div className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={history}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="label" />
+                    <YAxis />
+                    <Tooltip formatter={(value) => formatMoney(value)} />
+                    <Legend />
+                    <Bar dataKey="income" name="Ingresos" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="expenses" name="Gastos" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                    <Line
+                      type="monotone"
+                      dataKey="balance"
+                      name="Balance"
+                      stroke="#4f46e5"
+                      strokeWidth={2}
+                      dot={{ r: 3 }}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+
+            <section className="overflow-x-auto rounded-lg bg-white shadow-sm">
+              <table className="w-full text-sm">
+                <thead className="text-left text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Mes</th>
+                    <th className="px-4 py-3 text-right font-medium">Ingresos</th>
+                    <th className="px-4 py-3 text-right font-medium">Gastos</th>
+                    <th className="px-4 py-3 text-right font-medium">Balance</th>
+                    <th className="px-4 py-3 text-right font-medium">Acumulado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...history].reverse().map((m) => (
+                    <tr key={`${m.year}-${m.month}`} className="border-t border-slate-100">
+                      <td className="px-4 py-3 capitalize text-slate-700">{m.label}</td>
+                      <td className="px-4 py-3 text-right">{formatMoney(m.income)}</td>
+                      <td className="px-4 py-3 text-right">{formatMoney(m.expenses)}</td>
+                      <td
+                        className={`px-4 py-3 text-right font-medium ${
+                          m.balance < 0 ? 'text-red-600' : 'text-emerald-600'
+                        }`}
+                      >
+                        {formatMoney(m.balance)}
+                      </td>
+                      <td
+                        className={`px-4 py-3 text-right ${
+                          m.accumulated < 0 ? 'text-red-600' : 'text-slate-700'
+                        }`}
+                      >
+                        {formatMoney(m.accumulated)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

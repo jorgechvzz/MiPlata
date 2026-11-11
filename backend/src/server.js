@@ -8,7 +8,7 @@ import categoryRoutes from './routes/category.routes.js';
 import budgetRoutes from './routes/budget.routes.js';
 import suggestionRoutes from './routes/suggestion.routes.js';
 import savingsRoutes from './routes/saving.routes.js';
-
+import reportRoutes from './routes/report.routes.js'
 
 
 const app = express(); 
@@ -25,6 +25,7 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/budgets', budgetRoutes);
 app.use('/api/suggestions', suggestionRoutes);
 app.use('/api/savings-goals', savingsRoutes);
+app.use('/api/reports', reportRoutes);
 // 3. Arranque del servidor
 
 const PORT = process.env.PORT || 3000;

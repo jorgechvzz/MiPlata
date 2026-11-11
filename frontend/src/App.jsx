@@ -9,6 +9,8 @@ import VerifyEmail from './pages/VerifyEmail.jsx';
 import Transactions from './pages/Transactions.jsx';
 import Budgets from './pages/Budgets.jsx';
 import Savings from './pages/Savings.jsx';
+import Reports from './pages/Reports.jsx';
+
 
 export default function App() {
   return (
@@ -23,6 +25,7 @@ export default function App() {
         <Route path="/transactions" element={<Transactions />} />
         <Route path="/budgets" element={<Budgets />} />
         <Route path="/savings" element={<Savings />} />
+        <Route path="/reports" element={<Reports/>} />
       </Route>
     </Routes>
   );
