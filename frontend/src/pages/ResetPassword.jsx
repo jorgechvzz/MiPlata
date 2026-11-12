@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import FormInput from '../components/FormInput.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 import { passwordError, confirmPasswordError } from '../utils/validators.js';
 
 export default function ResetPassword() {
@@ -48,8 +49,8 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
+    <AuthLayout>
+      <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
         <h1 className="text-2xl font-bold text-slate-800">Nueva contraseña</h1>
 
         {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</p>}
@@ -74,6 +75,6 @@ export default function ResetPassword() {
           <Link to="/login" className="text-slate-600 underline">Volver al login</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

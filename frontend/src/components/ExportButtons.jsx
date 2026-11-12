@@ -9,8 +9,9 @@ import {
 
 const pad = (n) => String(n).padStart(2, '0');
 
+// Un poco más altos en móvil (py-2) para que sean cómodos de tocar
 const buttonClass =
-  'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 ' +
+  'rounded-md border border-slate-300 bg-white px-3 py-2 sm:py-1.5 text-sm text-slate-700 ' +
   'transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
@@ -61,9 +62,10 @@ export default function ExportButtons({ history, disabled = false }) {
   const isDisabled = disabled || busy !== '' || history.length === 0;
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    // Móvil: los dos botones se reparten el ancho; desde sm: alineados a la derecha como antes
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
       {error && (
-        <p role="alert" className="mr-auto text-sm text-red-600">
+        <p role="alert" className="col-span-2 text-sm text-red-600 sm:mr-auto">
           {error}
         </p>
       )}

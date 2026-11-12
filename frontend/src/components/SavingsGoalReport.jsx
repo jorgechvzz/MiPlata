@@ -12,6 +12,8 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { formatMoney } from '../utils/format.js';
+import { compactNumber } from '../utils/chart.js';
+import useMediaQuery from '../hooks/useMediaQuery.js';
 
 // Mismos tres estados que la pantalla /savings (+ "sin meta")
 const STATUS = {
@@ -44,6 +46,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export default function SavingsGoalReport({ data }) {
   const { months, summary } = data;
   const hasNoGoals = months.every((m) => m.target === null);
+  const isMobile = useMediaQuery('(max-width: 639px)');
 
   return (
     <>
@@ -87,15 +90,30 @@ export default function SavingsGoalReport({ data }) {
         </p>
       </section>
 
-      <section className="rounded-lg bg-white p-4 shadow-sm">
-        <div className="h-80">
+      <section className="rounded-lg bg-white p-2 shadow-sm sm:p-4">
+        <div className="h-72 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={months}>
+            <ComposedChart
+              data={months}
+              margin={isMobile ? { top: 8, right: 8, left: 0, bottom: 0 } : undefined}
+            >
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="label" />
-              <YAxis />
+              <XAxis
+                dataKey="label"
+                tick={isMobile ? { fontSize: 11 } : undefined}
+                interval={isMobile ? 'preserveStartEnd' : 'preserveEnd'}
+                minTickGap={isMobile ? 4 : 5}
+              />
+              <YAxis
+                width={isMobile ? 40 : undefined}
+                tick={isMobile ? { fontSize: 11 } : undefined}
+                tickFormatter={isMobile ? compactNumber : undefined}
+              />
               <ReferenceLine y={0} stroke="#94a3b8" />
-              <Tooltip formatter={(value, name) => [formatMoney(value), name]} />
+              <Tooltip
+                formatter={(value, name) => [formatMoney(value), name]}
+                contentStyle={isMobile ? { fontSize: 12 } : undefined}
+              />
               <Bar dataKey="saved" name="Ahorro real" radius={[4, 4, 0, 0]}>
                 {months.map((m) => (
                   <Cell key={`${m.year}-${m.month}`} fill={STATUS[m.status].color} />

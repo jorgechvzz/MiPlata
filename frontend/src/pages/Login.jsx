@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -30,8 +31,8 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
+    <AuthLayout>
+      <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
         <h1 className="text-2xl font-bold text-slate-800">Iniciar sesión</h1>
 
         {sessionExpired && (
@@ -62,6 +63,6 @@ export default function Login() {
           ¿No tienes cuenta? <Link to="/register" className="text-slate-800 font-medium underline">Regístrate</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

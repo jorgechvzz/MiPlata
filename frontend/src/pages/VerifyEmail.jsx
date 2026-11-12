@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
@@ -28,8 +29,8 @@ export default function VerifyEmail() {
   }, [token]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm space-y-4 text-center">
+    <AuthLayout>
+      <div className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-sm space-y-4 text-center">
         <h1 className="text-2xl font-bold text-slate-800">Verificación de cuenta</h1>
 
         {status === 'loading' && <p className="text-slate-600">Verificando tu cuenta...</p>}
@@ -51,6 +52,6 @@ export default function VerifyEmail() {
           </>
         )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }

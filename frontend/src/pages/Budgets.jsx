@@ -130,11 +130,12 @@ export default function Budgets() {
         <form onSubmit={handleSave} className="bg-white rounded-lg shadow-sm p-4 space-y-3">
           <h2 className="font-medium text-slate-800">Definir límite de gasto</h2>
           <div className="flex flex-col sm:flex-row gap-3">
+            {/* Texto de 16 px en móvil: evita el zoom automático de Safari en iPhone */}
             <select
               value={categoryId}
               onChange={handleCategoryChange}
               aria-label="Categoría"
-              className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm bg-white"
+              className="flex-1 border border-slate-300 rounded px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-white"
             >
               <option value="">Elige una categoría</option>
               {categories.map((c) => (
@@ -150,12 +151,12 @@ export default function Budgets() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               aria-label="Monto máximo"
-              className="sm:w-48 border border-slate-300 rounded px-3 py-2 text-sm"
+              className="sm:w-48 border border-slate-300 rounded px-3 py-2.5 sm:py-2 text-base sm:text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white text-sm px-4 py-2 rounded"
+              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white text-base sm:text-sm px-4 py-2.5 sm:py-2 rounded"
             >
               {saving ? 'Guardando…' : hasExisting ? 'Actualizar límite' : 'Guardar límite'}
             </button>
@@ -185,9 +186,10 @@ export default function Budgets() {
                           {money(b.spent)} de {money(b.amountLimit)}
                         </p>
                       </div>
+                      {/* Relleno + margen negativo: área táctil más grande sin mover el diseño */}
                       <button
                         onClick={() => setBudgetToDelete(b)}
-                        className="text-sm text-slate-500 hover:text-red-600"
+                        className="-mr-2 -mt-1 rounded px-3 py-2 text-sm text-slate-500 hover:bg-red-50 hover:text-red-600"
                       >
                         Eliminar
                       </button>

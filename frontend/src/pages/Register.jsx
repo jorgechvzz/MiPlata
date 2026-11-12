@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import FormInput from '../components/FormInput.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 import { nameError, passwordError, confirmPasswordError } from '../utils/validators.js';
 
 const OCCUPATIONS = [
@@ -64,8 +65,8 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 py-8">
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-full max-w-md space-y-4">
+    <AuthLayout>
+      <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-md space-y-4">
         <h1 className="text-2xl font-bold text-slate-800">Crear cuenta</h1>
 
         {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</p>}
@@ -113,6 +114,6 @@ export default function Register() {
           ¿Ya tienes cuenta? <Link to="/login" className="text-slate-800 font-medium underline">Inicia sesión</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -24,8 +25,8 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
+    <AuthLayout>
+      <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
         <h1 className="text-2xl font-bold text-slate-800">Recuperar contraseña</h1>
         <p className="text-sm text-slate-600">Te enviaremos un enlace y un código a tu correo.</p>
 
@@ -48,6 +49,6 @@ export default function ForgotPassword() {
           <Link to="/login" className="text-slate-600 underline">Volver al login</Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

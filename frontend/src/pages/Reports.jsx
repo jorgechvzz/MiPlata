@@ -16,6 +16,8 @@ import SavingsGoalReport from '../components/SavingsGoalReport.jsx';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatMoney } from '../utils/format.js';
+import useMediaQuery from '../hooks/useMediaQuery.js';
+import { compactNumber } from '../utils/chart.js';
 
 const PERIOD_OPTIONS = [2, 3, 6, 12]; // bimestre, trimestre, semestre, año móvil
 const MAX_RANGE_MONTHS = 60; // igual que el backend
@@ -62,8 +64,9 @@ function validateRange(from, to) {
   return '';
 }
 
+// Un poco más altos en móvil (py-2) para que sean cómodos de tocar
 const buttonClass = (active) =>
-  `rounded-md border px-3 py-1.5 text-sm transition-colors ${
+  `rounded-md border px-3 py-2 sm:py-1.5 text-sm transition-colors ${
     active
       ? 'border-slate-800 bg-slate-800 text-white'
       : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
@@ -72,6 +75,7 @@ const buttonClass = (active) =>
 export default function Reports() {
   const { token } = useAuth();
   const current = getCurrent();
+  const isMobile = useMediaQuery('(max-width: 639px)');
 
   const [tab, setTab] = useState('balance'); // 'balance' | 'goal'
   const [mode, setMode] = useState('months'); // 'months' | 'year' | 'custom'
@@ -179,7 +183,8 @@ export default function Reports() {
         </div>
 
         <section className="space-y-4 rounded-lg bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap gap-2">
+          {/* Móvil: rejilla 2×2 de botones del mismo tamaño; desde sm: fila a la izquierda, como antes */}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {PERIOD_OPTIONS.map((value) => (
               <button
                 key={value}
@@ -189,14 +194,14 @@ export default function Reports() {
                   setMonths(value);
                 }}
                 aria-pressed={mode === 'months' && months === value}
-                className={buttonClass(mode === 'months' && months === value)}
+                className={`${buttonClass(mode === 'months' && months === value)} w-full sm:w-auto`}
               >
                 Últimos {value} meses
               </button>
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
             <label className="flex items-center gap-2 text-sm text-slate-600">
               Año
               <select
@@ -205,7 +210,7 @@ export default function Reports() {
                   setMode('year');
                   setYear(Number(e.target.value));
                 }}
-                className={`rounded-md border px-3 py-1.5 text-sm ${
+                className={`rounded-md border px-3 py-2 sm:py-1.5 text-sm ${
                   mode === 'year'
                     ? 'border-slate-800 bg-slate-800 text-white'
                     : 'border-slate-300 bg-white text-slate-600'
@@ -233,29 +238,29 @@ export default function Reports() {
           </div>
 
           {mode === 'custom' && (
-            <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-4">
-              <label className="flex flex-col gap-1 text-sm text-slate-600">
+            <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:flex sm:flex-wrap sm:items-end">
+              <label className="flex min-w-0 flex-col gap-1 text-sm text-slate-600">
                 Desde
                 <input
                   type="month"
                   value={from}
                   max={current.value}
                   onChange={(e) => setFrom(e.target.value)}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-800"
+                  className="w-full min-w-0 rounded-md border border-slate-300 px-3 py-2 sm:py-1.5 text-sm text-slate-800"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-sm text-slate-600">
+              <label className="flex min-w-0 flex-col gap-1 text-sm text-slate-600">
                 Hasta
                 <input
                   type="month"
                   value={to}
                   max={current.value}
                   onChange={(e) => setTo(e.target.value)}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-800"
+                  className="w-full min-w-0 rounded-md border border-slate-300 px-3 py-2 sm:py-1.5 text-sm text-slate-800"
                 />
               </label>
               {customError && (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="col-span-2 text-center text-sm text-red-600 sm:text-left">
                   {customError}
                 </p>
               )}
@@ -284,15 +289,33 @@ export default function Reports() {
           <>
             <ExportButtons history={history} />
 
-            <section className="rounded-lg bg-white p-4 shadow-sm">
-              <div className="h-80">
+            <section className="rounded-lg bg-white p-2 shadow-sm sm:p-4">
+              <div className="h-72 sm:h-80">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={history}>
+                  <ComposedChart
+                    data={history}
+                    margin={isMobile ? { top: 8, right: 8, left: 0, bottom: 0 } : undefined}
+                  >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="label" />
-                    <YAxis />
-                    <Tooltip formatter={(value) => formatMoney(value)} />
-                    <Legend />
+                    <XAxis
+                      dataKey="label"
+                      tick={isMobile ? { fontSize: 11 } : undefined}
+                      interval={isMobile ? 'preserveStartEnd' : 'preserveEnd'}
+                      minTickGap={isMobile ? 4 : 5}
+                    />
+                    <YAxis
+                      width={isMobile ? 40 : undefined}
+                      tick={isMobile ? { fontSize: 11 } : undefined}
+                      tickFormatter={isMobile ? compactNumber : undefined}
+                    />
+                    <Tooltip
+                      formatter={(value) => formatMoney(value)}
+                      contentStyle={isMobile ? { fontSize: 12 } : undefined}
+                    />
+                    <Legend
+                      iconSize={isMobile ? 10 : 14}
+                      wrapperStyle={isMobile ? { fontSize: 12 } : undefined}
+                    />
                     <Bar dataKey="income" name="Ingresos" fill="#10b981" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="expenses" name="Gastos" fill="#f43f5e" radius={[4, 4, 0, 0]} />
                     <Line

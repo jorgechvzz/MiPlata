@@ -109,6 +109,7 @@ export default function Savings() {
             {hasGoal ? 'Cambiar la meta de este mes' : 'Definir meta de este mes'}
           </h2>
           <div className="flex flex-col sm:flex-row gap-3">
+            {/* Texto de 16 px en móvil: evita el zoom automático de Safari en iPhone */}
             <input
               type="number"
               inputMode="decimal"
@@ -118,12 +119,12 @@ export default function Savings() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               aria-label="Meta de ahorro"
-              className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm"
+              className="flex-1 border border-slate-300 rounded px-3 py-2.5 sm:py-2 text-base sm:text-sm"
             />
             <button
               type="submit"
               disabled={saving}
-              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white text-sm px-4 py-2 rounded"
+              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white text-base sm:text-sm px-4 py-2.5 sm:py-2 rounded"
             >
               {saving ? 'Guardando…' : hasGoal ? 'Actualizar meta' : 'Guardar meta'}
             </button>
@@ -131,7 +132,7 @@ export default function Savings() {
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className="text-sm text-slate-500 hover:text-red-600 px-2"
+                className="rounded px-3 py-2.5 sm:py-2 text-sm text-slate-500 hover:bg-red-50 hover:text-red-600"
               >
                 Eliminar
               </button>
