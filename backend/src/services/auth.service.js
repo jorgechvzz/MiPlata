@@ -51,7 +51,7 @@ export async function registerUser({email, password, name, lastName, location, o
     resetPasswordExpires: _____,
     ...userWithoutPassword
   } = user;
-  return { token, user: userWithoutPassword };
+  return userWithoutPassword;
 }
 // ... registerUser ya existente arriba ...
 
