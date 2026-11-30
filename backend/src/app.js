@@ -14,7 +14,13 @@ import reportRoutes from './routes/report.routes.js';
 const app = express();
 
 // 1. Middlewares globales: SIEMPRE antes de las rutas
-app.use(cors());
+// En producción solo se acepta el frontend desplegado (FRONTEND_URL); si la variable falta,
+// se bloquea todo en vez de abrirlo a cualquiera. Fuera de producción se permite cualquier
+// origen, así se puede probar desde el celular con la IP de la PC.
+const allowedOrigins = [process.env.FRONTEND_URL]
+  .filter(Boolean)
+  .map((url) => url.replace(/\/$/, ''));
+app.use(cors({ origin: process.env.NODE_ENV === 'production' ? allowedOrigins : true }));
 app.use(express.json());
 
 // 2. Rutas

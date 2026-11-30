@@ -19,3 +19,11 @@ build/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Copias de seguridad de la base de datos
+*.dump
+respaldos/
+
+# Credenciales de Firebase (cuenta de servicio): nunca al repositorio
+*-firebase-adminsdk-*.json
+serviceAccount*.json

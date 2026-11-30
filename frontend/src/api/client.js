@@ -1,4 +1,6 @@
-const BASE_URL = 'http://localhost:3000/api';
+// En producción la URL del backend viene de VITE_API_URL (se define en el hosting y se
+// incorpora al construir el frontend). Sin esa variable se usa el backend local.
+const BASE_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').replace(/\/$/, '');
 
 export async function apiFetch(path, { method = 'GET', body, token } = {}) {
   const headers = { 'Content-Type': 'application/json' };
