@@ -1,16 +1,12 @@
-import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import app from '../src/app.js';
 import prisma from '../src/config/db.js';
+import { makeToken } from './fakeFirebase.js';
 
 export const api = () => request(app);
 
-export const PASSWORD = 'Secreta123';
-
-// Datos válidos para POST /api/auth/register (se pueden sobrescribir)
-export const newUserData = (overrides = {}) => ({
-  email: 'ana@test.com',
-  password: PASSWORD,
+// Datos válidos para POST /api/auth/profile (se pueden sobrescribir)
+export const profileData = (overrides = {}) => ({
   name: 'ana',
   lastName: 'pérez',
   location: 'lima, perú',
@@ -18,13 +14,18 @@ export const newUserData = (overrides = {}) => ({
   ...overrides,
 });
 
-// Inserta un usuario directo en la base (con un hash barato para que las pruebas sean rápidas)
-export async function createUser({ email = 'ana@test.com', password = PASSWORD, isVerified = true } = {}) {
-  const passwordHash = await bcrypt.hash(password, 4);
+// Cabecera Authorization con un token de Firebase simulado
+export const authHeader = ({ uid, email, verified = true }) => ({
+  Authorization: `Bearer ${makeToken({ uid, email, verified })}`,
+});
+
+// Inserta un usuario directo en la base. Por defecto queda vinculado a una identidad de Firebase
+// (uid-<correo>); con firebaseUid: null se simula una cuenta anterior a Firebase.
+export function createUser({ email = 'ana@test.com', firebaseUid, isVerified = true } = {}) {
   return prisma.user.create({
     data: {
       email,
-      passwordHash,
+      firebaseUid: firebaseUid === undefined ? `uid-${email}` : firebaseUid,
       name: 'Ana',
       lastName: 'Pérez',
       location: 'Lima',
@@ -34,12 +35,11 @@ export async function createUser({ email = 'ana@test.com', password = PASSWORD, 
   });
 }
 
-// Crea un usuario verificado y obtiene su token iniciando sesión por la API (como haría el frontend)
+// Crea un usuario con correo verificado y su cabecera de autenticación
 export async function createAuthenticatedUser(overrides = {}) {
-  const email = overrides.email ?? 'ana@test.com';
-  const user = await createUser({ email, password: PASSWORD });
-  const res = await api().post('/api/auth/login').send({ email, password: PASSWORD });
-  return { user, token: res.body.token, auth: { Authorization: `Bearer ${res.body.token}` } };
+  const user = await createUser(overrides);
+  const token = makeToken({ uid: user.firebaseUid, email: user.email, verified: true });
+  return { user, token, auth: { Authorization: `Bearer ${token}` } };
 }
 
 // Categoría global (userId null) o personal de un usuario

@@ -1,11 +1,11 @@
 import { vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import prisma from '../src/config/db.js';
 
-// No se envían correos reales: se reemplaza el servicio de correo por funciones falsas.
-vi.mock('../src/services/email.service.js', () => ({
-  sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
-  sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
-}));
+// Firebase simulado: las pruebas no llaman a Google (ver tests/fakeFirebase.js).
+vi.mock('../src/config/firebase.js', async () => {
+  const { fakeVerifyFirebaseToken } = await import('./fakeFirebase.js');
+  return { verifyFirebaseToken: vi.fn(fakeVerifyFirebaseToken) };
+});
 
 // Vacía todas las tablas (menos el historial de migraciones) para que cada prueba parta de cero.
 async function resetDb() {
