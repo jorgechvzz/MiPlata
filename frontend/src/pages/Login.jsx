@@ -1,15 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
+import { errorMessage } from '../utils/firebaseErrors.js';
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const { login, sessionExpired } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+  const { login, loading, isAuthenticated, emailVerified, sessionExpired } = useAuth();
   const navigate = useNavigate();
+
+  // Si ya hay sesión (recién iniciada o abierta antes), redirigir según el estado del correo.
+  // Se espera a `loading` para no decidir antes de tener el perfil.
+  useEffect(() => {
+    if (loading || !isAuthenticated) return;
+    navigate(emailVerified ? '/' : '/verify-email', { replace: true });
+  }, [loading, isAuthenticated, emailVerified, navigate]);
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -18,15 +25,14 @@ export default function Login() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    setSubmitting(true);
     try {
-      const data = await apiFetch('/auth/login', { method: 'POST', body: form });
-      login(data.token, data.user);
-      navigate('/');
+      // No navegamos aquí: el efecto de arriba redirige cuando el contexto se actualiza
+      await login(form.email.trim(), form.password);
     } catch (err) {
-      setError(err.message);
+      setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
@@ -37,7 +43,7 @@ export default function Login() {
 
         {sessionExpired && (
           <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 p-2 rounded">
-            ⏱ Se acabó el tiempo de inicio de sesión. Ingresa de nuevo para continuar.
+            ⏱ Tu sesión expiró. Ingresa de nuevo para continuar.
           </p>
         )}
 
@@ -50,9 +56,9 @@ export default function Login() {
           value={form.password} onChange={handleChange}
           className="w-full border border-slate-300 rounded px-3 py-2" />
 
-        <button type="submit" disabled={loading}
+        <button type="submit" disabled={submitting}
           className="w-full bg-slate-800 text-white py-2 rounded hover:bg-slate-700 disabled:opacity-50">
-          {loading ? 'Ingresando...' : 'Ingresar'}
+          {submitting ? 'Ingresando...' : 'Ingresar'}
         </button>
 
         <p className="text-sm text-right">

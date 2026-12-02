@@ -37,9 +37,9 @@ export default function Navbar() {
     };
   }, [open]);
 
-  function handleLogout() {
+  async function handleLogout() {
     closeMenu();
-    logout();
+    await logout(); // primero cierra la sesión en Firebase
     navigate('/login');
   }
 
