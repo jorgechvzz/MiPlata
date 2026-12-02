@@ -3,6 +3,7 @@ import { getMonthlySummary, getExpensesByCategory, getEvolution } from '../servi
 // Resuelve un rango de fechas desde los query params:
 // - Si vienen startDate y endDate, se usan directamente (endDate se trata como inclusivo).
 // - Si no, se arma el rango a partir de month/year (por defecto: mes actual).
+// Todas las fechas se manejan en UTC: así se guardan los movimientos (medianoche UTC).
 function resolveDateRange(req) {
   const now = new Date();
 
@@ -13,17 +14,19 @@ function resolveDateRange(req) {
       !isNaN(startDate.getTime()) && !isNaN(rawEndDate.getTime()) && startDate <= rawEndDate;
 
     const endDate = new Date(rawEndDate);
-    endDate.setDate(endDate.getDate() + 1); // límite exclusivo, para incluir todo el día de endDate
+    endDate.setUTCDate(endDate.getUTCDate() + 1); // límite exclusivo, para incluir todo el día de endDate
 
     return { startDate, endDate, isValid };
   }
 
   const month = req.query.month ? parseInt(req.query.month, 10) : now.getMonth() + 1;
   const year = req.query.year ? parseInt(req.query.year, 10) : now.getFullYear();
-  const isValid = Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year);
+  const isValid =
+    Number.isInteger(month) && month >= 1 && month <= 12 &&
+    Number.isInteger(year) && year >= 2000 && year <= 2100;
 
-  const startDate = new Date(year, month - 1, 1);
-  const endDate = new Date(year, month, 1);
+  const startDate = new Date(Date.UTC(year, month - 1, 1));
+  const endDate = new Date(Date.UTC(year, month, 1));
 
   return { startDate, endDate, isValid };
 }
@@ -71,7 +74,7 @@ export async function evolution(req, res) {
     const userId = req.user.userId;
     const groupBy = req.query.groupBy === 'week' ? 'week' : 'month';
     const now = new Date();
-    const defaultStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const defaultStart = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 5, 1));
     const startDate = req.query.startDate ? new Date(req.query.startDate) : defaultStart;
     const endDate = req.query.endDate ? new Date(req.query.endDate) : now;
 
@@ -82,11 +85,11 @@ export async function evolution(req, res) {
       return res.status(400).json({ message: 'startDate no puede ser posterior a endDate.' });
     }
 
-    // NUEVO: el límite pasa a ser el inicio del día siguiente, para incluir todo el último día
+    // El límite pasa a ser el inicio del día siguiente, para incluir todo el último día
     const endExclusive = new Date(endDate);
-    endExclusive.setDate(endExclusive.getDate() + 1);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
 
-    const data = await getEvolution(userId, startDate, endExclusive, groupBy); // CAMBIO: endExclusive en vez de endDate
+    const data = await getEvolution(userId, startDate, endExclusive, groupBy);
     res.json({
       groupBy,
       startDate: startDate.toISOString().slice(0, 10),
