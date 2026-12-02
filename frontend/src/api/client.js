@@ -34,23 +34,30 @@ function expireSession() {
   window.dispatchEvent(new Event('auth:expired'));
 }
 
+// Un token desactualizado puede responder 401 (venció) o 403 EMAIL_NOT_VERIFIED
+// (el token todavía dice que el correo no está verificado, aunque ya lo esté).
+// En ambos casos conviene pedir un token nuevo a Firebase y reintentar una vez.
+function needsFreshToken(res) {
+  return res.status === 401 || (res.status === 403 && res.data?.code === 'EMAIL_NOT_VERIFIED');
+}
+
 export async function apiFetch(path, { method = 'GET', body } = {}) {
   let token = await currentToken(false);
   let res = await send(path, method, body, token);
 
-  // Si el token venció, pedir uno nuevo a Firebase y reintentar una sola vez
-  if (res.status === 401 && token) {
+  if (token && needsFreshToken(res)) {
     try {
       token = await currentToken(true);
     } catch {
-      expireSession();
-      throw new ApiError('Tu sesión ha expirado. Inicia sesión de nuevo.', 401, 'TOKEN_EXPIRED');
+      if (res.status === 401) expireSession();
+      throw new ApiError('No pudimos renovar tu sesión. Inténtalo de nuevo.', res.status, res.data?.code);
     }
     res = await send(path, method, body, token);
   }
 
   if (!res.ok) {
-    // Con sesión iniciada, un 401 que persiste significa que la sesión ya no es válida
+    // Un 401 que persiste con sesión iniciada significa que la sesión ya no es válida.
+    // Un 403 (por ejemplo, correo sin verificar) no cierra la sesión: solo se muestra.
     if (res.status === 401 && token) expireSession();
 
     throw new ApiError(
