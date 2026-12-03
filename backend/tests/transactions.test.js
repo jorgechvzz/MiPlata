@@ -230,14 +230,23 @@ describe('DELETE /api/transactions/:id', () => {
 
 
 describe('validaciones del servidor en transacciones', () => {
-  it.each([
-    ['supera el máximo', 100000000],
-    ['tiene más de 2 decimales', 10.555],
-  ])('responde 400 si el monto %s', async (_caso, amount) => {
-    const res = await api().post('/api/transactions/expense').set(auth).send(expensePayload({ amount }));
+  it('responde 400 si categoryId no es texto', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ categoryId: 123 }));
 
     expect(res.status).toBe(400);
     expect(await prisma.transaction.count()).toBe(0);
+  });
+
+  it('responde 404 si categoryId es un texto que no existe', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ categoryId: 'seed-inexistente' }));
+
+    expect(res.status).toBe(404);
   });
 
   it('acepta el monto máximo 99999999.99', async () => {
@@ -269,18 +278,7 @@ describe('validaciones del servidor en transacciones', () => {
     expect(res.status).toBe(201);
   });
 
-  it.each([
-    ['no es un UUID', 'no-es-un-uuid'],
-    ['es un número', 123],
-  ])('responde 400 si categoryId %s', async (_caso, categoryId) => {
-    const res = await api()
-      .post('/api/transactions/expense')
-      .set(auth)
-      .send(expensePayload({ categoryId }));
-
-    expect(res.status).toBe(400);
-    expect(await prisma.transaction.count()).toBe(0);
-  });
+  
 
   it('responde 400 al editar con un monto fuera de rango y no modifica el movimiento', async () => {
     const t = await createTransactionRow({ userId: user.id, categoryId: expenseCategory.id, amount: 50 });

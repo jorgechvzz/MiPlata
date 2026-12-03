@@ -1,12 +1,13 @@
 import { createTransaction, getTransactions, updateTransaction, deleteTransaction } from '../services/transaction.service.js';
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_AMOUNT = 99999999.99; // coincide con Decimal(10,2)
 const MAX_DESCRIPTION_LENGTH = 255;
 
 // Valida solo los campos que lleguen (así sirve también para editar)
 function validateFields({ categoryId, amount, description, date }) {
-  if (categoryId !== undefined && (typeof categoryId !== 'string' || !UUID_REGEX.test(categoryId))) {
+    // Las categorías de la semilla tienen ids legibles (p. ej. "seed-comida"), no UUID.
+  // Aquí solo validamos tipo y largo; si la categoría no existe, el servicio responde 404.
+  if (categoryId !== undefined && (typeof categoryId !== 'string' || categoryId.length === 0 || categoryId.length > 100)) {
     return 'categoryId no es válido.';
   }
 
