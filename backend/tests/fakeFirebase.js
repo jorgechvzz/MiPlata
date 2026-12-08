@@ -1,6 +1,7 @@
 // Firebase simulado para las pruebas: ninguna prueba llama a Google.
 // Un «token» de prueba es un texto con el formato:
-//   fake|<uid>|<correo>|<1 si el correo está verificado, 0 si no>
+//   fake|<uid>|<correo>|<1 si el correo está verificado, 0 si no>|<auth_time opcional, en segundos>
+// Si no se indica auth_time, se usa la hora actual (sesión recién iniciada).
 // Los textos especiales 'expired' y 'network-error' simulan esos fallos.
 
 export const EXPIRED_TOKEN = 'expired';
@@ -18,9 +19,15 @@ export async function fakeVerifyFirebaseToken(idToken) {
     throw Object.assign(new Error('Sin red'), { code: 'app/network-error' });
   }
 
-  const [prefix, uid, email, verified] = String(idToken).split('|');
+  const [prefix, uid, email, verified, authTime] = String(idToken).split('|');
   if (prefix !== 'fake' || !uid) {
     throw Object.assign(new Error('Token mal formado'), { code: 'auth/argument-error' });
   }
-  return { uid, email, email_verified: verified === '1' };
+
+  return {
+    uid,
+    email,
+    email_verified: verified === '1',
+    auth_time: authTime ? Number(authTime) : Math.floor(Date.now() / 1000),
+  };
 }

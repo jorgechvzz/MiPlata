@@ -239,4 +239,13 @@ describe('POST /api/auth/profile', () => {
       expect(res.body.user).not.toHaveProperty(field);
     }
   });
+
+  it('rechaza un token cuya sesión tiene más de una hora', async () => {
+    const user = await createUser();
+    const oldAuthTime = Math.floor(Date.now() / 1000) - 3601;
+    const token = `fake|${user.firebaseUid}|${user.email}|1|${oldAuthTime}`;
+    const res = await api().get('/api/auth/me').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('SESSION_EXPIRED');
+  });
 });
