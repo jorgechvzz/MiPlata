@@ -70,34 +70,38 @@ export function AuthProvider({ children }) {
     let cancelled = false;
 
     async function scheduleExpiry() {
-      const current = auth.currentUser;
-      if (!current) return;
-      const { authTime } = await current.getIdTokenResult();
-      if (cancelled) return;
+      try {
+        const current = auth.currentUser;
+        if (!current) return;
+        const { authTime } = await current.getIdTokenResult();
+        if (cancelled) return;
 
-      const remaining = new Date(authTime).getTime() + SESSION_MS - Date.now();
-      clearTimeout(timer);
-      if (remaining <= 0) {
-        expireSession();
-      } else {
-        timer = setTimeout(expireSession, remaining);
+        const remaining = new Date(authTime).getTime() + SESSION_MS - Date.now();
+        clearTimeout(timer);
+        if (remaining <= 0) {
+          expireSession();
+        } else {
+          timer = setTimeout(expireSession, remaining);
+        }
+      } catch {
+        // Un fallo de red no debe cerrar la sesión; el backend lo resuelve con SESSION_EXPIRED.
       }
-  }
+    }
 
-  scheduleExpiry();
+    scheduleExpiry();
 
-  // Si la laptop estuvo suspendida, el timer pudo pausarse; revisamos al volver a la pestaña
-  function onVisible() {
-    if (document.visibilityState === 'visible') scheduleExpiry();
-  }
-  document.addEventListener('visibilitychange', onVisible);
+    // Si la laptop estuvo suspendida, el timer pudo pausarse; revisamos al volver a la pestaña
+    function onVisible() {
+      if (document.visibilityState === 'visible') scheduleExpiry();
+    }
+    document.addEventListener('visibilitychange', onVisible);
 
-  return () => {
-    cancelled = true;
-    clearTimeout(timer);
-    document.removeEventListener('visibilitychange', onVisible);
-  };
-}, [uid, expireSession]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [uid, expireSession]);
 
   async function login(email, password) {
     setSessionExpired(false);
