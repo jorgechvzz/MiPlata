@@ -27,7 +27,8 @@ model User {
   occupation      Occupation?
   occupationOther String?     @map("occupation_other")
   email        String   @unique
-  passwordHash String   @map("password_hash")
+  passwordHash String?  @map("password_hash")
+  firebaseUid  String?  @unique @map("firebase_uid")
   createdAt    DateTime @default(now()) @map("created_at")
   isVerified               Boolean   @default(false) @map("is_verified")
   verificationToken        String?   @unique @map("verification_token")

@@ -1,14 +1,33 @@
 import { createTransaction, getTransactions, updateTransaction, deleteTransaction } from '../services/transaction.service.js';
 
-// Valida monto y fecha (solo lo que venga definido, así sirve también para editar)
-function validateAmountAndDate({ amount, date }) {
+const MAX_AMOUNT = 99999999.99; // coincide con Decimal(10,2)
+const MAX_DESCRIPTION_LENGTH = 255;
+
+// Valida solo los campos que lleguen (así sirve también para editar)
+function validateFields({ categoryId, amount, description, date }) {
+    // Las categorías de la semilla tienen ids legibles (p. ej. "seed-comida"), no UUID.
+  // Aquí solo validamos tipo y largo; si la categoría no existe, el servicio responde 404.
+  if (categoryId !== undefined && (typeof categoryId !== 'string' || categoryId.length === 0 || categoryId.length > 100)) {
+    return 'categoryId no es válido.';
+  }
+
   if (amount !== undefined) {
     const n = Number(amount);
     if (!Number.isFinite(n) || n <= 0) return 'amount debe ser un número mayor a 0.';
+    if (n > MAX_AMOUNT) return 'amount no puede superar 99999999.99.';
+    if (!/^\d+(\.\d{1,2})?$/.test(String(amount))) return 'amount admite como máximo 2 decimales.';
   }
+
+  if (description !== undefined && description !== null) {
+    if (typeof description !== 'string' || description.length > MAX_DESCRIPTION_LENGTH) {
+      return `description debe ser texto de hasta ${MAX_DESCRIPTION_LENGTH} caracteres.`;
+    }
+  }
+
   if (date !== undefined && Number.isNaN(new Date(date).getTime())) {
     return 'date no es una fecha válida (usa el formato YYYY-MM-DD).';
   }
+
   return null;
 }
 
@@ -20,7 +39,7 @@ export async function registerIncome(req, res) {
       return res.status(400).json({ message: 'categoryId, amount y date son obligatorios.' });
     }
 
-    const validationError = validateAmountAndDate({ amount, date });
+    const validationError = validateFields({ categoryId, amount, description, date });
     if (validationError) {
       return res.status(400).json({ message: validationError });
     }
@@ -49,7 +68,7 @@ export async function registerExpense(req, res) {
       return res.status(400).json({ message: 'categoryId, amount y date son obligatorios.' });
     }
 
-    const validationError = validateAmountAndDate({ amount, date });
+    const validationError = validateFields({ categoryId, amount, description, date });
     if (validationError) {
       return res.status(400).json({ message: validationError });
     }
@@ -92,7 +111,7 @@ export async function editTransaction(req, res) {
     const { id } = req.params;
     const { categoryId, amount, description, date } = req.body;
 
-    const validationError = validateAmountAndDate({ amount, date });
+    const validationError = validateFields({ categoryId, amount, description, date });
     if (validationError) {
       return res.status(400).json({ message: validationError });
     }

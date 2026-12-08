@@ -227,3 +227,66 @@ describe('DELETE /api/transactions/:id', () => {
     expect(await prisma.transaction.findUnique({ where: { id: t.id } })).not.toBeNull();
   });
 });
+
+
+describe('validaciones del servidor en transacciones', () => {
+  it('responde 400 si categoryId no es texto', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ categoryId: 123 }));
+
+    expect(res.status).toBe(400);
+    expect(await prisma.transaction.count()).toBe(0);
+  });
+
+  it('responde 404 si categoryId es un texto que no existe', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ categoryId: 'seed-inexistente' }));
+
+    expect(res.status).toBe(404);
+  });
+
+  it('acepta el monto máximo 99999999.99', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ amount: 99999999.99 }));
+
+    expect(res.status).toBe(201);
+    expect(Number(res.body.transaction.amount)).toBe(99999999.99);
+  });
+
+  it('responde 400 si la descripción supera 255 caracteres', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ description: 'a'.repeat(256) }));
+
+    expect(res.status).toBe(400);
+    expect(await prisma.transaction.count()).toBe(0);
+  });
+
+  it('acepta una descripción de exactamente 255 caracteres', async () => {
+    const res = await api()
+      .post('/api/transactions/expense')
+      .set(auth)
+      .send(expensePayload({ description: 'a'.repeat(255) }));
+
+    expect(res.status).toBe(201);
+  });
+
+  
+
+  it('responde 400 al editar con un monto fuera de rango y no modifica el movimiento', async () => {
+    const t = await createTransactionRow({ userId: user.id, categoryId: expenseCategory.id, amount: 50 });
+
+    const res = await api().put(`/api/transactions/${t.id}`).set(auth).send({ amount: 100000000 });
+
+    expect(res.status).toBe(400);
+    const unchanged = await prisma.transaction.findUnique({ where: { id: t.id } });
+    expect(Number(unchanged.amount)).toBe(50);
+  });
+});

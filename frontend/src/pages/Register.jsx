@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
+import { auth } from '../firebase.js';
 import { apiFetch } from '../api/client.js';
 import FormInput from '../components/FormInput.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
 import { nameError, passwordError, confirmPasswordError } from '../utils/validators.js';
+import { errorMessage } from '../utils/firebaseErrors.js';
 
 const OCCUPATIONS = [
   { value: 'STUDENT', label: 'Estudiante' },
@@ -19,7 +22,6 @@ export default function Register() {
     password: '', confirmPassword: '',
   });
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -38,27 +40,43 @@ export default function Register() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    setSuccess('');
     if (hasErrors) return;
 
     setLoading(true);
     try {
-      await apiFetch('/auth/register', {
-        method: 'POST',
-        body: {
-          name: form.name.trim(),
-          lastName: form.lastName.trim(),
-          email: form.email.trim(),
-          location: form.location.trim(),
-          occupation: form.occupation,
-          occupationOther: form.occupation === 'OTHER' ? form.occupationOther.trim() : '',
-          password: form.password,
-        },
+      // 1. Cuenta en Firebase (esto también inicia sesión con esa cuenta)
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        form.email.trim(),
+        form.password,
+      );
+
+      // 2. Correo de verificación; el enlace vuelve a /verify-email de esta misma app
+      await sendEmailVerification(credential.user, {
+        url: `${window.location.origin}/verify-email`,
       });
-      setSuccess('Cuenta creada. Revisa tu correo para verificarla antes de iniciar sesión.');
-      setTimeout(() => navigate('/login'), 2500);
+
+      // 3. Perfil en PostgreSQL. Si falla, no bloqueamos el registro: después de verificar
+      // el correo, la app pedirá completarlo en /complete-profile.
+      try {
+        await apiFetch('/auth/profile', {
+          method: 'POST',
+          body: {
+            name: form.name.trim(),
+            lastName: form.lastName.trim(),
+            location: form.location.trim(),
+            occupation: form.occupation,
+            occupationOther: form.occupation === 'OTHER' ? form.occupationOther.trim() : '',
+          },
+        });
+      } catch (profileErr) {
+        console.error('Perfil pendiente de completar:', profileErr);
+      }
+
+      // 4. Pantalla «revisa tu correo». No hace falta iniciar sesión de nuevo.
+      navigate('/verify-email', { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -70,7 +88,6 @@ export default function Register() {
         <h1 className="text-2xl font-bold text-slate-800">Crear cuenta</h1>
 
         {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</p>}
-        {success && <p className="text-sm text-green-700 bg-green-50 p-2 rounded">{success}</p>}
 
         <div className="grid grid-cols-2 gap-3 items-start">
           <FormInput name="name" type="text" placeholder="Nombre" required

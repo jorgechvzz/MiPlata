@@ -1,28 +1,14 @@
 import { Router } from 'express';
-import {
-  register, login, logout, changePasswordHandler,
-  verifyEmailHandler, forgotPasswordHandler, resetPasswordHandler,
-} from '../controllers/auth.controller.js';
-import { verifyToken } from '../middlewares/auth.middleware.js';
-import prisma from '../config/db.js';
+import { verifyToken, verifyFirebaseIdentity } from '../middlewares/auth.middleware.js';
+import { saveProfile, getMe } from '../controllers/auth.controller.js';
 
 const router = Router();
 
-router.post('/register', register);
-router.post('/login', login);
-router.get('/verify-email', verifyEmailHandler);
-router.post('/forgot-password', forgotPasswordHandler);
-router.post('/reset-password', resetPasswordHandler);
-router.put('/change-password', verifyToken, changePasswordHandler);
+// Registro, inicio de sesión, verificación de correo y recuperación de contraseña
+// los gestiona Firebase Authentication desde el frontend; el backend solo valida tokens.
 
-router.get('/me', verifyToken, async (req, res) => {
-  const user = await prisma.user.findUnique({
-    where: { id: req.user.userId },
-    select: { id: true, name: true, email: true, createdAt: true },
-  });
-  res.status(200).json({ user });
-});
-
-router.post('/logout', verifyToken, logout);
+// Único endpoint que acepta una cuenta con el correo aún sin verificar: solo guarda el perfil
+router.post('/profile', verifyFirebaseIdentity, saveProfile);
+router.get('/me', verifyToken, getMe);
 
 export default router;

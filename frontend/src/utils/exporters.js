@@ -243,7 +243,7 @@ function drawHeader(doc, { periodLabel, userName }) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   setColor(doc, C.text);
-  doc.text('Gestor de Finanzas', 33, 18);
+  doc.text('MiPlata', 33, 18);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.5);
   setColor(doc, C.muted);
@@ -581,7 +581,7 @@ function drawPageFooters(doc) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     setColor(doc, C.muted);
-    doc.text('Gestor de Finanzas', MARGIN, pageH - 7.5);
+    doc.text('MiPlata', MARGIN, pageH - 7.5);
     doc.text(`Página ${i} de ${pages}`, RIGHT, pageH - 7.5, { align: 'right' });
   }
 }

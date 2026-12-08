@@ -1,24 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../api/client.js';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '../firebase.js';
 import AuthLayout from '../components/AuthLayout.jsx';
+import { errorMessage } from '../utils/firebaseErrors.js';
+
+const RESEND_COOLDOWN_S = 60;
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    setMessage('');
     setLoading(true);
     try {
-      const data = await apiFetch('/auth/forgot-password', { method: 'POST', body: { email } });
-      setMessage(data?.message || 'Si el correo está registrado, recibirás un código de recuperación.');
+      // El enlace del correo abre la página de Firebase para elegir la nueva contraseña.
+      // Al terminar, Firebase redirige a /login de esta misma app.
+      await sendPasswordResetEmail(auth, email.trim(), {
+        url: `${window.location.origin}/login`,
+      });
+      setSent(true);
+      setCooldown(RESEND_COOLDOWN_S);
     } catch (err) {
-      setError(err.message);
+      // Firebase con protección de enumeración no revela si el correo existe.
+      // Solo mostramos errores de formato o de conexión.
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -28,23 +45,41 @@ export default function ForgotPassword() {
     <AuthLayout>
       <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-sm space-y-4">
         <h1 className="text-2xl font-bold text-slate-800">Recuperar contraseña</h1>
-        <p className="text-sm text-slate-600">Te enviaremos un enlace y un código a tu correo.</p>
+
+        {!sent && (
+          <p className="text-sm text-slate-600">
+            Escribe tu correo y te enviaremos un enlace para crear una nueva contraseña.
+          </p>
+        )}
 
         {error && <p className="text-sm text-red-600 bg-red-50 p-2 rounded">{error}</p>}
-        {message && <p className="text-sm text-green-700 bg-green-50 p-2 rounded">{message}</p>}
 
-        <input type="email" placeholder="Correo" required value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full border border-slate-300 rounded px-3 py-2" />
+        {sent && (
+          <p className="text-sm text-green-700 bg-green-50 p-2 rounded">
+            Si el correo está registrado, recibirás un enlace en unos minutos. Revisa también la carpeta de spam.
+          </p>
+        )}
 
-        <button type="submit" disabled={loading}
-          className="w-full bg-slate-800 text-white py-2 rounded hover:bg-slate-700 disabled:opacity-50">
-          {loading ? 'Enviando...' : 'Enviar código'}
-        </button>
+        {!sent && (
+          <>
+            <input type="email" placeholder="Correo" required value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full border border-slate-300 rounded px-3 py-2" />
 
-        <p className="text-sm text-center text-slate-600">
-          ¿Ya tienes el código? <Link to="/reset-password" className="text-slate-800 font-medium underline">Ingrésalo aquí</Link>
-        </p>
+            <button type="submit" disabled={loading}
+              className="w-full bg-slate-800 text-white py-2 rounded hover:bg-slate-700 disabled:opacity-50">
+              {loading ? 'Enviando...' : 'Enviar enlace'}
+            </button>
+          </>
+        )}
+
+        {sent && (
+          <button type="submit" disabled={loading || cooldown > 0}
+            className="w-full border border-slate-300 text-slate-700 py-2 rounded hover:bg-slate-50 disabled:opacity-50">
+            {cooldown > 0 ? `Reenviar en ${cooldown} s` : loading ? 'Enviando...' : 'Reenviar enlace'}
+          </button>
+        )}
+
         <p className="text-sm text-center">
           <Link to="/login" className="text-slate-600 underline">Volver al login</Link>
         </p>

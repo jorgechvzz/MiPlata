@@ -1,127 +1,54 @@
-import {
-  registerUser,
-  loginUser,
-  verifyEmail,
-  requestPasswordReset,
-  resetPassword,
-  changePassword,
-} from '../services/auth.service.js';
+import { syncProfile, getProfile } from '../services/auth.service.js';
 
 const VALID_OCCUPATIONS = ['STUDENT', 'PART_TIME', 'FULL_TIME', 'OTHER'];
+const MAX_TEXT = 100;
 
-export async function register(req, res) {
+const isFilled = (value) => typeof value === 'string' && value.trim().length > 0;
+const isTooLong = (value) => typeof value === 'string' && value.trim().length > MAX_TEXT;
+
+function sendError(res, err) {
+  const status = err.statusCode || 500;
+  if (status === 500) console.error(err);
+  return res.status(status).json({ error: status === 500 ? 'Error interno del servidor' : err.message });
+}
+
+// POST /api/auth/profile — guarda el perfil de quien acaba de crear su cuenta en Firebase.
+export async function saveProfile(req, res) {
   try {
-    const { email, password, name, lastName, location, occupation, occupationOther } = req.body;
+    const { name, lastName, location, occupation, occupationOther } = req.body ?? {};
 
-    if (!email || !password || !name?.trim() || !lastName?.trim() || !location?.trim()) {
-      return res.status(400).json({
-        error: 'Nombre, apellido, correo, lugar de residencia y contraseña son obligatorios',
-      });
+    if (![name, lastName, location].every(isFilled)) {
+      return res.status(400).json({ error: 'Nombre, apellido y lugar de residencia son obligatorios' });
+    }
+    if ([name, lastName, location, occupationOther].some(isTooLong)) {
+      return res.status(400).json({ error: `Cada campo admite hasta ${MAX_TEXT} caracteres` });
     }
     if (!VALID_OCCUPATIONS.includes(occupation)) {
       return res.status(400).json({ error: 'Selecciona una ocupación válida' });
     }
-    if (occupation === 'OTHER' && !occupationOther?.trim()) {
+    if (occupation === 'OTHER' && !isFilled(occupationOther)) {
       return res.status(400).json({ error: 'Especifica a qué te dedicas' });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
-    }
 
-    const user = await registerUser({
-      email, password, name, lastName, location, occupation, occupationOther,
+    const result = await syncProfile({
+      identity: req.firebase,
+      profile: { name, lastName, location, occupation, occupationOther },
     });
-    return res.status(201).json({ user });
+    return res
+      .status(result.created ? 201 : 200)
+      .json({ user: result.user, pendingLink: result.pendingLink ?? false });
   } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Error interno del servidor' });
+    return sendError(res, err);
   }
 }
 
-export async function login(req, res) {
+// GET /api/auth/me — datos del usuario autenticado (correo ya verificado).
+export async function getMe(req, res) {
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Correo y contraseña son obligatorios' });
-    }
-
-    const result = await loginUser({ email, password });
-    return res.status(200).json(result);
+    const user = await getProfile(req.user.userId);
+    if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+    return res.status(200).json({ user: { ...user, emailVerified: true } });
   } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Error interno del servidor' });
-  }
-}
-
-export async function logout(req, res) {
-  return res.status(200).json({ message: 'Sesión cerrada correctamente' });
-}
-
-export async function changePasswordHandler(req, res) {
-  try {
-    const { currentPassword, newPassword } = req.body;
-
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: 'Contraseña actual y nueva son obligatorias' });
-    }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres' });
-    }
-
-    const result = await changePassword({
-      userId: req.user.userId,
-      currentPassword,
-      newPassword,
-    });
-
-    return res.status(200).json(result);
-  } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Error interno del servidor' });
-  }
-}
-
-export async function verifyEmailHandler(req, res) {
-  try {
-    const { token } = req.query;
-    if (!token) return res.status(400).json({ error: 'Token no proporcionado' });
-
-    const result = await verifyEmail(token);
-    return res.status(200).json(result);
-  } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Error interno del servidor' });
-  }
-}
-
-export async function forgotPasswordHandler(req, res) {
-  try {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ error: 'El correo es obligatorio' });
-
-    const result = await requestPasswordReset(email);
-    return res.status(200).json(result);
-  } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Error interno del servidor' });
-  }
-}
-
-export async function resetPasswordHandler(req, res) {
-  try {
-    const { token, newPassword } = req.body;
-    if (!token || !newPassword) {
-      return res.status(400).json({ error: 'Token y nueva contraseña son obligatorios' });
-    }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres' });
-    }
-
-    const result = await resetPassword({ token, newPassword });
-    return res.status(200).json(result);
-  } catch (err) {
-    const status = err.statusCode || 500;
-    return res.status(status).json({ error: err.message || 'Error interno del servidor' });
+    return sendError(res, err);
   }
 }

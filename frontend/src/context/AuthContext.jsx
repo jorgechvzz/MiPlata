@@ -1,86 +1,104 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { getTokenExpiry } from '../utils/token.js';
+import { onIdTokenChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from '../firebase.js';
+import { apiFetch } from '../api/client.js';
 
 const AuthContext = createContext(null);
-const TOKEN_KEY = 'finanzas_token';
-const USER_KEY = 'finanzas_user';
-
-function readStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem(USER_KEY));
-  } catch {
-    return null;
-  }
-}
-
-// Al cargar la página: si el token guardado ya venció, no lo usamos y avisamos
-function readStoredSession() {
-  const stored = localStorage.getItem(TOKEN_KEY);
-  if (!stored) return { token: null, expired: false };
-
-  const exp = getTokenExpiry(stored);
-  if (exp && exp <= Date.now()) return { token: null, expired: true };
-
-  return { token: stored, expired: false };
-}
 
 export function AuthProvider({ children }) {
-  const [initial] = useState(readStoredSession);
-  const [token, setToken] = useState(initial.token);
-  const [user, setUser] = useState(() => (initial.token ? readStoredUser() : null));
-  const [sessionExpired, setSessionExpired] = useState(initial.expired);
+  const [authReady, setAuthReady] = useState(false); // Firebase ya respondió al cargar
+  const [uid, setUid] = useState(null);              // se usa como `token` estable
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [user, setUser] = useState(null);            // perfil de PostgreSQL
+  const [profileUid, setProfileUid] = useState(null); // uid cuyo perfil ya se consultó
+  const [profileRequired, setProfileRequired] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
+  // Escucha login, logout y renovaciones del token (Firebase las hace solo, cada hora)
   useEffect(() => {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  }, [token]);
-
-  useEffect(() => {
-    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-    else localStorage.removeItem(USER_KEY);
-  }, [user]);
-
-  const expireSession = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    setSessionExpired(true);
+    return onIdTokenChanged(auth, (fu) => {
+      setUid(fu?.uid ?? null);
+      setEmailVerified(fu?.emailVerified === true);
+      setAuthReady(true);
+      if (!fu) {
+        setUser(null);
+        setProfileUid(null);
+        setProfileRequired(false);
+      }
+    });
   }, []);
 
-  // Cierre automático a la hora exacta de vencimiento del token
+  // Consulta el perfil. Si la API responde PROFILE_REQUIRED, la cuenta existe en Firebase
+  // pero todavía no tiene perfil en PostgreSQL.
+  const loadProfile = useCallback(async () => {
+    try {
+      const data = await apiFetch('/auth/me');
+      setUser(data.user);
+      setProfileRequired(false);
+    } catch (err) {
+      setUser(null);
+      setProfileRequired(err?.code === 'PROFILE_REQUIRED');
+    }
+  }, []);
+
+  // Carga el perfil solo cuando el correo ya está verificado
   useEffect(() => {
-    if (!token) return;
-    const exp = getTokenExpiry(token);
-    if (!exp) return;
+    if (!uid || !emailVerified) return;
+    let cancelled = false;
+    loadProfile().finally(() => {
+      if (!cancelled) setProfileUid(uid);
+    });
+    return () => { cancelled = true; };
+  }, [uid, emailVerified, loadProfile]);
 
-    const id = setTimeout(expireSession, Math.max(exp - Date.now(), 0));
-    return () => clearTimeout(id);
-  }, [token, expireSession]);
+  // Respaldo: apiFetch avisa cuando la sesión ya no sirve
+  const expireSession = useCallback(() => {
+    setSessionExpired(true);
+    signOut(auth).catch(() => {});
+  }, []);
 
-  // Respaldo: cualquier petición que reciba un 401 cierra la sesión
   useEffect(() => {
     window.addEventListener('auth:expired', expireSession);
     return () => window.removeEventListener('auth:expired', expireSession);
   }, [expireSession]);
 
-  function login(newToken, newUser) {
-    setToken(newToken);
-    setUser(newUser ?? null);
+  async function login(email, password) {
     setSessionExpired(false);
+    await signInWithEmailAndPassword(auth, email, password);
   }
 
-  function logout() {
-    setToken(null);
-    setUser(null);
+  async function logout() {
     setSessionExpired(false); // cerrar sesión a mano no muestra el aviso
+    await signOut(auth);
   }
 
-  return (
-    <AuthContext.Provider
-      value={{ token, user, sessionExpired, isAuthenticated: !!token, login, logout }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  // Para VerifyEmail: recarga el usuario y, si ya está verificado, pide un token nuevo
+  const refreshSession = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    if (current.emailVerified) await current.getIdToken(true); // token con email_verified: true
+    setEmailVerified(current.emailVerified === true);
+    return current.emailVerified === true;
+  }, []);
+
+  const profileLoading = !!uid && emailVerified && profileUid !== uid;
+
+  const value = {
+    token: uid,                 // estable: las páginas lo usan en sus useEffect
+    user,
+    loading: !authReady || profileLoading,
+    sessionExpired,
+    isAuthenticated: !!uid,
+    emailVerified,
+    profileRequired,
+    login,
+    logout,
+    refreshSession,
+    refreshProfile: loadProfile, // para CompleteProfile, tras guardar el perfil
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
