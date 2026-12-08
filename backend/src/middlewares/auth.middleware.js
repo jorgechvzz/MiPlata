@@ -1,6 +1,8 @@
 import { verifyFirebaseToken } from '../config/firebase.js';
 import { findOrLinkUser } from '../services/auth.service.js';
 
+const SESSION_MS = 60 * 60 * 1000; // 1 hora desde el login real
+
 function readBearerToken(req) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) return null;
@@ -15,20 +17,14 @@ async function readIdentity(req, res) {
     return null;
   }
 
+  let decoded;
   try {
-    const decoded = await verifyFirebaseToken(idToken);
-    return {
-      uid: decoded.uid,
-      email: decoded.email ?? null,
-      emailVerified: decoded.email_verified === true,
-    };
+    decoded = await verifyFirebaseToken(idToken);
   } catch (err) {
     if (err.code === 'auth/id-token-expired') {
       res.status(401).json({ error: 'Token expirado, inicia sesión de nuevo', code: 'TOKEN_EXPIRED' });
       return null;
     }
-    // Un token mal formado, revocado o con firma inválida es un 401.
-    // Un fallo de red, de configuración o interno de Firebase NO es culpa del usuario.
     const isTokenProblem =
       typeof err.code === 'string' && err.code.startsWith('auth/') && err.code !== 'auth/internal-error';
     if (isTokenProblem) {
@@ -39,6 +35,20 @@ async function readIdentity(req, res) {
     res.status(503).json({ error: 'Servicio de autenticación no disponible', code: 'AUTH_UNAVAILABLE' });
     return null;
   }
+
+  // auth_time es el momento del login real (en segundos). Firebase lo conserva al renovar el token,
+  // así que esta comprobación sí limita la sesión a 1 hora aunque el token se haya renovado.
+  const authTimeMs = Number(decoded.auth_time) * 1000;
+  if (!authTimeMs || Date.now() - authTimeMs >= SESSION_MS) {
+    res.status(401).json({ error: 'Sesión expirada, inicia sesión de nuevo', code: 'SESSION_EXPIRED' });
+    return null;
+  }
+
+  return {
+    uid: decoded.uid,
+    email: decoded.email ?? null,
+    emailVerified: decoded.email_verified === true,
+  };
 }
 
 // Solo comprueba la identidad (token válido). NO exige correo verificado ni perfil.

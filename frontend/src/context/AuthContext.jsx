@@ -4,6 +4,7 @@ import { auth } from '../firebase.js';
 import { apiFetch } from '../api/client.js';
 
 const AuthContext = createContext(null);
+const SESSION_MS = 60 * 60 * 1000; // 1 hora
 
 export function AuthProvider({ children }) {
   const [authReady, setAuthReady] = useState(false); // Firebase ya respondió al cargar
@@ -61,6 +62,42 @@ export function AuthProvider({ children }) {
     window.addEventListener('auth:expired', expireSession);
     return () => window.removeEventListener('auth:expired', expireSession);
   }, [expireSession]);
+
+  // Cierra la sesión 1 hora después del login real (auth_time), no de la última renovación del token
+  useEffect(() => {
+    if (!uid) return;
+    let timer;
+    let cancelled = false;
+
+    async function scheduleExpiry() {
+      const current = auth.currentUser;
+      if (!current) return;
+      const { authTime } = await current.getIdTokenResult();
+      if (cancelled) return;
+
+      const remaining = new Date(authTime).getTime() + SESSION_MS - Date.now();
+      clearTimeout(timer);
+      if (remaining <= 0) {
+        expireSession();
+      } else {
+        timer = setTimeout(expireSession, remaining);
+      }
+  }
+
+  scheduleExpiry();
+
+  // Si la laptop estuvo suspendida, el timer pudo pausarse; revisamos al volver a la pestaña
+  function onVisible() {
+    if (document.visibilityState === 'visible') scheduleExpiry();
+  }
+  document.addEventListener('visibilitychange', onVisible);
+
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+  };
+}, [uid, expireSession]);
 
   async function login(email, password) {
     setSessionExpired(false);
