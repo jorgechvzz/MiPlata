@@ -80,3 +80,20 @@ El servicio se despliega en Render como un solo Web Service. El build compila el
 ## Documentación
 
 - `PRUEBAS-INTEGRALES.md`: resultados de las pruebas manuales de la aplicación.
+
+## Capturas
+
+### Acceso
+![Acceso](docs/capturas/login.png)
+
+### Dashboard
+![Dashboard](docs/capturas/dashboard.png)
+
+### Movimientos
+![Movimientos](docs/capturas/movimientos.png)
+
+### Presupuestos y meta de ahorro
+![Presupuestos](docs/capturas/presupuestos.png)
+
+### Reportes
+![Reportes](docs/capturas/reportes.png)
