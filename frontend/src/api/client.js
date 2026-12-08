@@ -36,8 +36,9 @@ function expireSession() {
 
 // Un token desactualizado puede responder 401 (venció) o 403 EMAIL_NOT_VERIFIED
 // (el token todavía dice que el correo no está verificado, aunque ya lo esté).
-// En ambos casos conviene pedir un token nuevo a Firebase y reintentar una vez.
+// SESSION_EXPIRED no se reintenta: renovar el token no cambia el auth_time de la sesión.
 function needsFreshToken(res) {
+  if (res.data?.code === 'SESSION_EXPIRED') return false;
   return res.status === 401 || (res.status === 403 && res.data?.code === 'EMAIL_NOT_VERIFIED');
 }
 
